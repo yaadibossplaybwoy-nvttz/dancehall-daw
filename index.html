@@ -6,6 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
+  <meta name="theme-color" content="#090a0e" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>RIDDIM LAB // FULL STUDIO DAW — Dancehall &amp; Reggae Studio</title>
   <style>
     :root {
@@ -2353,8 +2356,23 @@
         document.getElementById('playBtn').textContent = '❚❚ Pause';
         document.getElementById('playBtn').className = 'btn-stop';
 
-        const scheduleStep = () => {
+        const scheduleStep = async () => {
           if (!state.playing || !ctx) return;
+          if (ctx.state !== 'running') {
+            try {
+              await ctx.resume();
+            } catch (err) {
+              setAudioBadge('TAP TO RESUME', false);
+              document.getElementById('engineStatus').textContent = 'AUDIO PAUSED • TAP UNLOCK AUDIO TO RESUME';
+              timerId = setTimeout(scheduleStep, 500);
+              return;
+            }
+            if (ctx.state !== 'running') {
+              timerId = setTimeout(scheduleStep, 500);
+              return;
+            }
+            setAudioBadge('PLAYING', true);
+          }
 
           const stepLen = state.stepLen;
           const stepIdx = state.step % stepLen;
@@ -2849,7 +2867,14 @@
 
       document.getElementById('initAudioBtn').onclick = () => { initAudio(); toast('Audio unlocked'); };
       document.getElementById('testSoundBtn').onclick = playTestTone;
-      document.getElementById('playBtn').onclick = play;
+      document.getElementById('playBtn').onclick = async () => {
+        if (state.playing) {
+          if (ctx && ctx.state !== 'running') await initAudio();
+          else stop();
+        } else {
+          await play();
+        }
+      };
       document.getElementById('stopBtn').onclick = stop;
       document.getElementById('recVoiceBtn').onclick = () => toggleVoiceRecording(false);
       document.getElementById('micRecBtn').onclick = () => toggleVoiceRecording(false);
@@ -3144,6 +3169,13 @@
 
       renderAll();
     })();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js')
+          .catch((err) => console.error('Offline support could not be enabled:', err));
+      });
+    }
   </script>
 </body>
 </html>
