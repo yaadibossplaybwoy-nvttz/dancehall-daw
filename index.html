@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>RIDDIM LAB // FULL STUDIO DAW — Dancehall &amp; Reggae Studio</title>
   <style>
     :root {
@@ -2705,26 +2708,6 @@
           };
           keysGrid.appendChild(k);
         }
-      }
-
-      function renderJamaicanFxBank() {
-        const cats = ['All', 'Sirens & Airhorns', 'Pull-Ups & Tape', 'Dub & Echo', 'Percussion & Crowd', 'Transitions'];
-        const filterBar = document.getElementById('fxCategoryFilter'); filterBar.innerHTML = '';
-        cats.forEach((c) => {
-          const fb = document.createElement('button'); fb.type = 'button';
-          fb.className = `mini-btn ${state.fxCategory === c ? 'btn-active' : ''}`;
-          fb.textContent = c;
-          fb.onclick = () => { state.fxCategory = c; renderJamaicanFxBank(); };
-          filterBar.appendChild(fb);
-        });
-
-        const grid = document.getElementById('jamaicanFxGrid'); grid.innerHTML = '';
-        JAMAICAN_FX_BANK.filter((x) => state.fxCategory === 'All' || x.cat === state.fxCategory).forEach((fx) => {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'fx-pad'; b.dataset.fx = fx.id;
-          b.innerHTML = `<span style="font-size:11px;font-weight:800;">${fx.label}</span><small>${fx.cat}${fx.key ? ' • Key ' + fx.key : ''}</small>`;
-          b.onpointerdown = () => triggerJamaicanFx(fx.id);
-          grid.appendChild(b);
-        });
       }
 
       function renderMixer() {
