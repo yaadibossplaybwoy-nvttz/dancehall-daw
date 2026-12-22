@@ -1022,9 +1022,9 @@
           </div>
 
           <div class="control-box">
-            <div class="control-top"><span>COMP THRESHOLD</span><strong id="compThreshLbl">-12dB</strong></div>
+            <div class="control-top"><span>MIX REC COMP THRESHOLD</span><strong id="compThreshLbl">-12dB</strong></div>
             <input id="compThreshSlider" type="range" min="-36" max="0" value="-12" />
-            <div class="control-top"><span>COMP RATIO</span><strong id="compRatioLbl">4:1</strong></div>
+            <div class="control-top"><span>MIX REC COMP RATIO</span><strong id="compRatioLbl">4:1</strong></div>
             <input id="compRatioSlider" type="range" min="1" max="16" value="4" />
             <div class="control-top"><span>TAPE SATURATION</span><strong id="fxDriveLbl">35%</strong></div>
             <input id="fxDriveSlider" type="range" min="0" max="100" value="35" />
@@ -1839,7 +1839,7 @@
             const vSrc = ctx.createBufferSource(); vSrc.buffer = noiseBuf; vSrc.loop = true;
             const vHp = ctx.createBiquadFilter(); vHp.type = 'highpass'; vHp.frequency.value = 3200;
             vinylGain = ctx.createGain(); vinylGain.gain.value = 0;
-            vSrc.connect(vHp); vHp.connect(vinylGain); vinylGain.connect(limiter); vSrc.start();
+            vSrc.connect(vHp); vHp.connect(vinylGain); vinylGain.connect(masterGain); vSrc.start();
 
             driveNode.connect(dubMuteGain);
             dubMuteGain.connect(phaserFilter);
@@ -1850,11 +1850,11 @@
             eqMid.connect(eqHigh);
             eqHigh.connect(masterGain);
             masterGain.connect(limiter);
-            limiter.connect(analyser);
-            limiter.connect(ctx.destination);
+            masterGain.connect(analyser);
+            masterGain.connect(ctx.destination);
 
-            if (limiter.createMediaStreamDestination) {
-              recDest = limiter.createMediaStreamDestination();
+            if (ctx.createMediaStreamDestination) {
+              recDest = ctx.createMediaStreamDestination();
               limiter.connect(recDest);
             }
             startMeterLoop();
