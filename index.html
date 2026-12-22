@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>RIDDIM LAB // Dancehall Studio</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: #f7f7f2;
+      font-family: system-ui,-apple-system,sans-serif;
+      background: radial-gradient(circle at 15% 0,#6c4a10 0,transparent 32%),#090b10;
+    }
+    button,select,textarea,input { font: inherit; }
+    button { cursor:pointer; }
+    .app { max-width: 1180px; margin:auto; padding:12px; }
+    header,.panel {
+      background:rgba(18,21,31,.96); border:1px solid #293044;
+      border-radius:14px; box-shadow:0 16px 40px #0007;
+    }
+    header { position:sticky; top:8px; z-index:5; padding:12px; margin-bottom:10px; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .brand { display:flex; align-items:center; gap:10px; margin-right:auto; }
+    .logo {
+      width:44px;height:44px;border:1px solid #f59e0b;border-radius:12px;
+      display:grid;place-items:center;color:#fbbf24;font-weight:900;
+      background:#171b27;
+    }
+    .eyebrow { color:#f59e0b;font-size:10px;text-transform:uppercase;letter-spacing:.16em;font-weight:800; }
+    h1,h2 { margin:2px 0 0; }
+    h1 { font-size:16px; } h2 { font-size:14px; }
+    .panel { padding:12px; }
+    .tabs { display:flex; gap:6px; margin-bottom:10px; }
+    .tabs button { padding:8px 12px;border-radius:9px;border:1px solid #293044;background:#171b27;color:#dfe5ef; }
+    .tabs button.active { border-color:#f59e0b;color:#fde68a;background:#3a2d12; }
+    .btn {
+      border:1px solid #353c50;border-radius:9px;background:#1a1e29;
+      color:#fff;padding:8px 11px;
+    }
+    .primary { background:#f59e0b;border-color:#fbbf24;color:#0c0d10;font-weight:800; }
+    .record { border-color:#ef4444;color:#fca5a5;background:#35191d; }
+    .record.live { background:#ef4444;color:white;animation:pulse 1s infinite; }
+    @keyframes pulse { 50% { box-shadow:0 0 0 7px #ef444400; } }
+    .seq { display:grid;grid-template-columns:repeat(16,minmax(38px,1fr));gap:5px;overflow-x:auto;padding-bottom:6px; }
+    .step { min-height:38px;border:1px solid #30374b;border-radius:7px;background:#171922;color:#697086; }
+    .step.on { background:#b45309;border-color:#fde68a;color:white; }
+    .step.playing { outline:2px solid #22d3ee;outline-offset:1px; }
+    .lanes { display:flex;flex-direction:column;gap:6px;margin-top:8px; }
+    .lane { display:grid;grid-template-columns:120px 1fr;align-items:center;gap:8px;background:#0d1018;border:1px solid #202638;border-radius:10px;padding:6px; }
+    .lane label { font-size:12px;font-weight:800; }
+    .laneSteps { display:grid;grid-template-columns:repeat(16,1fr);gap:4px; }
+    .laneSteps .step { min-height:27px;padding:0;border-radius:5px; }
+    .controls { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:10px; }
+    .control { border:1px solid #202638;border-radius10px;padding8px;background:#0d1018; }
+    .control label { display:flex;justify-content:space-between;font-size11px;color:#aeb5c3;margin-bottom:5px; }
+    input[type=range] { width:100%;accent-color:#f59e0b; }
+    textarea { width:100%;min-height:170px;resize:vertical;border:1px solid #293044;border-radius10px;background:#0d1018;color:#fff;padding10px; }
+    .lyrics { display:flex;gap:6px;flex-wrap:wrap;margin-bottom8px; }
+    .lyrics button { border:1px solid #293044;border-radius8px;background:#171b27;color:#ddd;padding6px 9px;font-size11px; }
+    .lyrics button.active { border-color:#f59e0b;color:#fde68a; }
+    .hidden { display:none; }
+    .toast { position:fixed;right:14px;bottom:14px;padding9px 12px;border:1px solid #22d3ee;border-radius9px;background:#111827;color:#cffafe;font-size11px;opacity:0;transition:.2s; }
+    .toast.show { opacity:1; }
+    @media(max-width:720px){ .lane{grid-template-columns:1fr}.laneSteps{overflow-x:auto;grid-template-columns:repeat(16,28px)}.seq{grid-template-columns:repeat(16,38px)} }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="row">
+        <div class="brand">
+          <div class="logo">RL</div>
+          <div><div class="eyebrow">Reggae • Dancehall • Dub</div><h1>RIDDIM LAB // FULL STUDIO DAW</h1></div>
+        </div>
+        <button id="initAudio" class="btn">Unlock Audio</button>
+        <button id="play" class="btn primary">▶ Play</button>
+        <button id="stop" class="btn">■ Stop</button>
+        <button id="recordVoice" class="btn record">● Rec Voice</button>
+        <button id="recordMix" class="btn record">● Rec Mix</button>
+      </div>
+      <div class="controls">
+        <div class="control"><label><span>BPM</span><strong id="bpmValue">104</strong></label><input id="bpm" type="range" min="68" max="140" value="104"></div>
+        <div class="control"><label><span>SWING</span><strong id="swingValue">22%</strong></label><input id="swing" type="range" min="0" max="65" value="22"></div>
+        <div class="control"><label><span>MASTER</span><strong id="masterValue">84%</strong></label><input id="master" type="range" min="0" max="100" value="84"></div>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Studio tabs">
+      <button class="active" data-panel="sequencer">1. Sequencer</button>
+      <button data-panel="booth">2. Vocal Booth</button>
+    </nav>
+
+    <section id="sequencer" class="panel">
+      <div class="eyebrow">16-Step Riddim Grid</div>
+      <h2>Drum &amp; Bass Sequencer</h2>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <section id="booth" class="panel hidden">
+      <div class="eyebrow">Lyrics &amp; Vocal Recording</div>
+      <h2>Song Booth</h2>
+      <div class="lyrics" id="lyricButtons"></div>
+      <textarea id="lyricPad" aria-label="Lyrics"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="boothRecord" class="btn record">● Start Recording</button>
+        <button id="boothStop" class="btn">■ Stop Recording</button>
+        <a id="downloadTake" class="btn hidden" download="riddim-vocal.webm">⬇ Download Take</a>
+      </div>
+      <div id="recordingStatus" style="margin-top8px;color:#fca5a5;font:11px monospace"></div>
+    </section>
+  </main>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const LANES = [
+        ['kick','Kick'],['sub808','Sub 808'],['rim','Rim'],['clap','Clap'],
+        ['chat','Closed Hat'],['ohat','Open Hat'],['shaker','Shaker'],['conga','Conga']
+      ];
+      const LYRIC_TRACKS = {
+        'Bad Haffi': '[Hook]\\nBad haffi stay ready when di selector pull di dub,\\nStep inna di dancehall wid di bassline inna mi tub.',
+        'Punani Ride': '[Chorus]\\nRide di riddim slow, let di bubbleorgan glow,\\nKingston night fever, everybody inna di flow.',
+        'Weekend': '[Verse]\\nFriday night touch down, sound-system deh pan di block,\\nSiren buss, glass shatter, nobody nah clock.',
+        'Body Good': '[Hook]\\nSoft tenor, airy head-voice, close-mic warmth,\\nSmooth melodic cadence riding over di storm.',
+        'New Era Lineage': '[Intro]\\nFrom One-Drop roots to trap-dancehall heat,\\nForwarding di culture pon every single beat.'
+      };
+      const pattern = Object.fromEntries(LANES.map(([id]) => [id, Array(16).fill(false)]));
+      pattern.kick[0]=pattern.kick[8]=true;
+      pattern.rim[4]=pattern.rim[12]=true;
+      pattern.chat[0]=pattern.chat[2]=pattern.chat[4]=pattern.chat[6]=
+      pattern.chat[8]=pattern.chat[10]=pattern.chat[12]=pattern.chat[14]=true;
+      pattern.sub808[0]=pattern.sub808[7]=pattern.sub808[8]=pattern.sub808[14]=true;
+
+      let ctx=null, master=null, timer=null, playing=false, step=0, bpm=104, swing=22;
+      let micStream=null, micRecorder=null, micChunks=[], micUrl=null;
+
+      const $ = id => document.getElementById(id);
+      function toast(text){ const el=$('toast');el.textContent=text;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800); }
+
+      async function initAudio(){
+        if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.84;master.connect(ctx.destination);}
+        if(ctx.state==='suspended') await ctx.resume();
+        toast('Audio ready');
+      }
+
+      function noise(){const b=ctx.createBuffer(1,ctx.sampleRate*.12,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);return b;}
+      function trigger(id){
+        if(!ctx)return;
+        const t=ctx.currentTime,g=ctx.createGain();
+        g.gain.value=.32;g.connect(master);
+        if(id==='kick'||id==='sub808'){
+          const o=ctx.createOscillator(),v=ctx.createGain();o.type=id==='sub808'?'triangle':'sine';
+          o.frequency.setValueAtTime(id==='sub808'?75:150,t);o.frequency.exponentialRampToValueAtTime(id==='sub808'?42:48,t+.18);
+          v.gain.setValueAtTime(.7,t);v.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(v);v.connect(g);o.start(t);o.stop(t+.36);
+        }else if(id==='rim'||id==='clap'||id==='conga'){
+          const o=ctx.createOscillator(),v=ctx.createGain();o.type='triangle';o.frequency.value=id==='rim'?820:id==='conga'?260:520;
+          v.gain.setValueAtTime(.35,t);v.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(v);v.connect(g);o.start(t);o.stop(t+.13);
+        }else{
+          const s=ctx.createBufferSource(),v=ctx.createGain(),f=ctx.createBiquadFilter();
+          s.buffer=noise();f.type='highpass';f.frequency.value=id==='ohat'?5000:6500;
+          v.gain.setValueAtTime(.22,t);v.gain.exponentialRampToValueAtTime(.001,t+(id==='ohat'?0.18:0.07));
+          s.connect(f);f.connect(v);v.connect(g);s.start(t);
+        }
+      }
+
+      function schedule(){
+        if(!playing)return;
+        LANES.forEach(([id])=>{if(pattern[id][step])trigger(id)});
+        document.querySelectorAll('.laneSteps .step').forEach(el=>el.classList.toggle('playing',Number(el.dataset.step)===step));
+        step=(step+1)%16;
+        const base=60000/bpm/4;
+        const delay=base*(step%2===1?(1+swing/100*.45):1);
+        timer=setTimeout(schedule,delay);
+      }
+
+      async function play(){
+        await initAudio();if(playing)return;playing=true;$('play').textContent='❚❚ Playing';schedule();
+      }
+      function stop(){
+        playing=false;step=0;clearTimeout(timer);
+        document.querySelectorAll('.step.playing').forEach(el=>el.classList.remove('playing'));
+        $('play').textContent='▶ Play';
+      }
+
+      async function startVoice(){
+        await initAudio();
+        if(!navigator.mediaDevices?.getUserMedia){toast('Microphone is not supported here');return;}
+        try{
+          micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+          const dest=ctx.createMediaStreamDestination();
+          const source=ctx.createMediaStreamSource(micStream);
+          const hpf=ctx.createBiquadFilter();hpf.type='highpass';hpf.frequency.value=110;
+          const gain=ctx.createGain();gain.gain.value=1.2;
+          source.connect(hpf);hpf.connect(gain);gain.connect(dest);
+          micChunks=[];micRecorder=new MediaRecorder(dest.stream);
+          micRecorder.ondataavailable=e=>{if(e.data.size)micChunks.push(e.data)};
+          micRecorder.onstop=()=>{
+            const blob=new Blob(micChunks,{type:micRecorder.mimeType||'audio/webm'});
+            if(micUrl)URL.revokeObjectURL(micUrl);micUrl=URL.createObjectURL(blob);
+            $('downloadTake').href=micUrl;$('downloadTake').classList.remove('hidden');
+            $('recordingStatus').textContent='Take ready';$('recordVoice').classList.remove('live');$('boothRecord').classList.remove('live');
+            micStream.getTracks().forEach(t=>t.stop());micStream=null;toast('Vocal take saved');
+          };
+          micRecorder.start();$('recordVoice').classList.add('live');$('boothRecord').classList.add('live');$('recordingStatus').textContent='Recording…';
+        }catch(err){toast(`Microphone error: ${err.message}`)}
+      }
+      function stopVoice(){if(micRecorder?.state==='recording')micRecorder.stop();}
+
+      async function recordMix(){
+        await initAudio();
+        const dest=ctx.createMediaStreamDestination();master.connect(dest);
+        const recorder=new MediaRecorder(dest.stream),chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+        recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='riddim-lab-mixdown.webm';a.click();toast('Mix recording downloaded')};
+        recorder.start();if(!playing)await play();setTimeout(()=>{recorder.stop();stop()},8000);
+      }
+
+      function renderSequencer(){
+        const lanes=$('lanes');lanes.innerHTML='';
+        LANES.forEach(([id,name])=>{
+          const lane=document.createElement('div');lane.className='lane';
+          const lab=document.createElement('label');lab.textContent=name;
+          const steps=document.createElement('div');steps.className='laneSteps';
+          for(let i=0;i<16;i++){const b=document.createElement('button');b.type='button';b.className=`step ${pattern[id][i]?'on':''}`;b.dataset.step=i;b.onclick=()=>{pattern[id][i]=!pattern[id][i];b.classList.toggle('on')};steps.appendChild(b)}
+          lane.append(lab,steps);lanes.appendChild(lane);
+        });
+      }
+      function renderLyrics(){
+        const row=$('lyricButtons'),pad=$('lyricPad');row.innerHTML='';
+        Object.entries(LYRIC_TRACKS).forEach(([title,text],i)=>{
+          const b=document.createElement('button');b.textContent=title;b.className=i===0?'active':'';
+          b.onclick=()=>{row.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');pad.value=text};row.appendChild(b);
+          if(i===0)pad.value=text;
+        });
+      }
+
+      document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+        document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+        document.querySelectorAll('main section').forEach(p=>p.classList.add('hidden'));$(b.dataset.panel).classList.remove('hidden');
+      });
+      $('initAudio').onclick=initAudio;$('play').onclick=play;$('stop').onclick=stop;
+      $('recordVoice').onclick=()=>micRecorder?.state==='recording'?stopVoice():startVoice();
+      $('boothRecord').onclick=startVoice;$('boothStop').onclick=stopVoice;$('recordMix').onclick=recordMix;
+      $('bpm').oninput=e=>{bpm=+e.target.value;$('bpmValue').textContent=bpm};
+      $('swing').oninput=e=>{swing=+e.target.value;$('swingValue').textContent=swing+'%'};
+      $('master').oninput=e=>{if(master)master.gain.value=e.target.value/100;$('masterValue').textContent=e.target.value+'%'};
+      window.addEventListener('keydown',e=>{
+        if(e.target.matches('textarea,input,select'))return;
+        if(e.code==='Space'){e.preventDefault();playing?stop():play()}
+      });
+      renderSequencer();renderLyrics();
+    })();
+  </script>
+</body>
+</html>
