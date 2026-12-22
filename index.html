@@ -1676,9 +1676,11 @@
 
       function makeCurve(amount) {
         const n = 44100, c = new Float32Array(n);
+        const drive = 1 + amount / 20;
+        const normalizer = Math.tanh(drive);
         for (let i = 0; i < n; i++) {
           const x = (i * 2) / n - 1;
-          c[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+          c[i] = Math.tanh(drive * x) / normalizer;
         }
         return c;
       }
@@ -1767,7 +1769,7 @@
             verbSend.connect(conv); conv.connect(springToneNode); springToneNode.connect(driveNode);
 
             phaserFilter = ctx.createBiquadFilter(); phaserFilter.type = 'allpass'; phaserFilter.frequency.value = 950; phaserFilter.Q.value = 4.2;
-            wahFilter = ctx.createBiquadFilter(); wahFilter.type = 'bandpass'; wahFilter.frequency.value = 1100; wahFilter.Q.value = 5.5;
+            wahFilter = ctx.createBiquadFilter(); wahFilter.type = state.fx.autoWah ? 'bandpass' : 'allpass'; wahFilter.frequency.value = 1100; wahFilter.Q.value = 5.5;
             subMonoFilter = ctx.createBiquadFilter(); subMonoFilter.type = 'lowshelf'; subMonoFilter.frequency.value = 135; subMonoFilter.gain.value = state.fx.subMono ? 3.5 : 0;
             dubMuteGain = ctx.createGain(); dubMuteGain.gain.value = 1;
 
@@ -1841,7 +1843,10 @@
           document.getElementById('vuR').style.width = `${Math.max(0, pct - 4)}%`;
           document.getElementById('dbReadout').textContent = peak > 0.002 ? `${(20 * Math.log10(peak)).toFixed(1)} dB` : '-inf dB';
           document.getElementById('lufsReadout').textContent = peak > 0.002 ? `${Math.max(-48, Math.min(-6, 20 * Math.log10(peak) - 6.5)).toFixed(1)}` : '-48.0';
-          if (state.fx.autoWah && wahFilter) wahFilter.frequency.value = 420 + Math.sin(performance.now() * 0.0065) * 1450 + 1450;
+          if (wahFilter) {
+            wahFilter.type = state.fx.autoWah ? 'bandpass' : 'allpass';
+            if (state.fx.autoWah) wahFilter.frequency.value = 420 + Math.sin(performance.now() * 0.0065) * 1450 + 1450;
+          }
           if (state.fx.phaser && phaserFilter) phaserFilter.frequency.value = 320 + Math.sin(performance.now() * 0.0022) * 1200 + 1200;
           meterId = requestAnimationFrame(loop);
         };
@@ -2978,7 +2983,12 @@
         };
       });
       document.getElementById('phaserBtn').onclick = (e) => { state.fx.phaser = !state.fx.phaser; e.target.classList.toggle('btn-active', state.fx.phaser); e.target.textContent = `Phaser: ${state.fx.phaser ? 'ON' : 'OFF'}`; };
-      document.getElementById('wahBtn').onclick = (e) => { state.fx.autoWah = !state.fx.autoWah; e.target.classList.toggle('btn-active', state.fx.autoWah); e.target.textContent = `Auto-Wah: ${state.fx.autoWah ? 'ON' : 'OFF'}`; };
+      document.getElementById('wahBtn').onclick = (e) => {
+        state.fx.autoWah = !state.fx.autoWah;
+        if (wahFilter) wahFilter.type = state.fx.autoWah ? 'bandpass' : 'allpass';
+        e.target.classList.toggle('btn-active', state.fx.autoWah);
+        e.target.textContent = `Auto-Wah: ${state.fx.autoWah ? 'ON' : 'OFF'}`;
+      };
       document.getElementById('subMonoBtn').onclick = (e) => { state.fx.subMono = !state.fx.subMono; e.target.classList.toggle('btn-active', state.fx.subMono); e.target.textContent = `Sub Mono: ${state.fx.subMono ? 'ON' : 'OFF'}`; if (subMonoFilter) subMonoFilter.gain.value = state.fx.subMono ? 3.5 : 0; };
       document.getElementById('vinylBtn').onclick = (e) => { state.fx.vinyl = !state.fx.vinyl; e.target.classList.toggle('btn-active', state.fx.vinyl); e.target.textContent = `Vinyl: ${state.fx.vinyl ? 'ON' : 'OFF'}`; if (vinylGain) vinylGain.gain.value = state.fx.vinyl ? 0.04 : 0; };
       document.getElementById('dubMuteBtn').onclick = () => triggerJamaicanFx('dub_mute');
