@@ -7,6 +7,10 @@ A browser-based dancehall, reggae, and dub sequencer with:
 - Built-in lyric tracks
 - Microphone recording and downloadable vocal takes
 - In-browser mix recording
+- On-device approximate center/side split with separate WAV downloads
+
+The local split works best on stereo files. It is a phase-based estimate, not
+AI source separation; clean stems require a separate online service.
 
 Open `index.html` locally or visit the GitHub Pages deployment.
 

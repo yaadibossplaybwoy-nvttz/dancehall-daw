@@ -663,6 +663,7 @@
       grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
       gap: 12px;
     }
+    .stem-grid[hidden] { display: none; }
     .stem-deck {
       background: rgba(9, 10, 14, 0.82);
       border: 1px solid var(--line);
@@ -1181,7 +1182,32 @@
         </div>
 
         <div class="stem-notice" style="margin-bottom:10px;">
-          <strong>Filter Limitation Notice:</strong> Browser-side Vocal/Instrumental extraction uses an <strong>approximate mid-side / phase center-cancellation &amp; EQ filter</strong> (ChannelSplitter/Merger + inverted L/R routing + bandpass/HPF/LPF), <em>not</em> full AI stem separation (like Demucs/UVR). For cleanest swaps, load pre-separated acapellas or use the filter to carve space under your own recorded vocals.
+          <strong>Filter Limitation Notice:</strong> Browser-side Vocal/Instrumental extraction uses an <strong>approximate mid-side / phase center-cancellation &amp; EQ filter</strong> (ChannelSplitter/Merger + inverted L/R routing + bandpass/HPF/LPF), <em>not</em> full AI stem separation (like Demucs/UVR). The local split below keeps audio on your device. AI-quality separation needs an online processing service and a secure backend, which this static GitHub Pages site does not currently have.
+        </div>
+
+        <div class="stem-deck" style="margin-bottom:12px;">
+          <div>
+            <div class="eyebrow">One-File Split • On This Device</div>
+            <h2 class="title">Approximate Vocal &amp; Instrumental Downloads</h2>
+          </div>
+          <p style="font-size:11px;color:var(--muted);line-height:1.5;margin:0;">
+            Choose a stereo mixed song. This offline-friendly center/side method creates a center (vocal estimate) and side (instrumental estimate); it is not AI separation and may leave other centered sounds in the vocal file or remove centered bass/drums from the instrumental.
+          </p>
+          <input id="splitSongInput" type="file" accept="audio/*" />
+          <div id="splitSongStatus" class="stem-meta">No mixed song selected.</div>
+          <button id="splitSongBtn" class="btn-cyan" type="button" disabled>Separate Approximate Stems</button>
+          <div id="splitSongResults" class="stem-grid" hidden>
+            <div class="control-box">
+              <strong>Center / Vocal Estimate</strong>
+              <audio id="splitVocalPreview" controls style="display:block;width:100%;margin:8px 0;"></audio>
+              <a id="splitVocalDownload" class="led-pill" download="vocal-estimate.wav" style="display:inline-flex;color:var(--lime);text-decoration:none;">⬇ Download Vocal Estimate</a>
+            </div>
+            <div class="control-box">
+              <strong>Side / Instrumental Estimate</strong>
+              <audio id="splitInstrumentalPreview" controls style="display:block;width:100%;margin:8px 0;"></audio>
+              <a id="splitInstrumentalDownload" class="led-pill" download="instrumental-estimate.wav" style="display:inline-flex;color:var(--lime);text-decoration:none;">⬇ Download Instrumental Estimate</a>
+            </div>
+          </div>
         </div>
 
         <div class="stem-grid">
@@ -1669,6 +1695,7 @@
       let micStream = null, micGainNode = null, micMonGain = null, micRec = null, micChunks = [];
       let voiceTakes = [], voiceTimerId = null, voiceSec = 0;
       let timerId = null, meterId = null, lastMixUrl = null, lastSongUrl = null;
+      let splitVocalUrl = null, splitInstrumentalUrl = null;
       let instSource = null, vocSource = null, instStartedAt = 0, vocStartedAt = 0;
 
       function setAudioBadge(label, live) {
@@ -1718,6 +1745,39 @@
           }
         }
         return new Blob([out], { type: 'audio/wav' });
+      }
+
+      function stereoEstimateToWavBlob(left, right, sampleRate, useSide) {
+        const dataLength = left.length * 4;
+        const output = new ArrayBuffer(44 + dataLength);
+        const view = new DataView(output);
+        const writeStr = (offset, value) => {
+          for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataLength, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 2, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 4, true);
+        view.setUint16(32, 4, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataLength, true);
+
+        let offset = 44;
+        for (let i = 0; i < left.length; i++) {
+          const rightSample = useSide ? -right[i] : right[i];
+          const sample = Math.max(-1, Math.min(1, (left[i] + rightSample) * 0.5));
+          const pcm = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+          view.setInt16(offset, pcm, true);
+          view.setInt16(offset + 2, pcm, true);
+          offset += 4;
+        }
+        return new Blob([output], { type: 'audio/wav' });
       }
 
       async function initAudio() {
@@ -3111,6 +3171,78 @@
       };
 
       // Stem & Remix Deck bindings
+      document.getElementById('splitSongInput').onchange = (e) => {
+        const file = e.target.files[0];
+        document.getElementById('splitSongBtn').disabled = !file;
+        document.getElementById('splitSongResults').hidden = true;
+        document.getElementById('splitSongStatus').textContent = file
+          ? `Selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`
+          : 'No mixed song selected.';
+        if (splitVocalUrl) URL.revokeObjectURL(splitVocalUrl);
+        if (splitInstrumentalUrl) URL.revokeObjectURL(splitInstrumentalUrl);
+        splitVocalUrl = null;
+        splitInstrumentalUrl = null;
+      };
+      document.getElementById('splitSongBtn').onclick = async (e) => {
+        const file = document.getElementById('splitSongInput').files[0];
+        if (!file) return;
+        const btn = e.currentTarget;
+        const status = document.getElementById('splitSongStatus');
+        btn.disabled = true;
+        btn.textContent = 'Splitting on this device…';
+        status.textContent = 'Reading the audio file…';
+        let decodeContext = ctx;
+        const ownsContext = !decodeContext;
+        try {
+          if (file.size > 40 * 1024 * 1024) {
+            throw new Error('Please use a file smaller than 40 MB on this phone.');
+          }
+          if (!decodeContext) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) throw new Error('Audio decoding is not supported in this browser.');
+            decodeContext = new AC();
+          }
+          const audio = await decodeContext.decodeAudioData(await file.arrayBuffer());
+          if (audio.numberOfChannels < 2) {
+            throw new Error('This on-device split needs a stereo file; mono audio has no left/right difference to separate.');
+          }
+          if (audio.duration > 240) {
+            throw new Error('For this phone, choose a song shorter than 4 minutes.');
+          }
+          status.textContent = 'Creating center and side estimates…';
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          const left = audio.getChannelData(0);
+          const right = audio.getChannelData(1);
+          const vocalBlob = stereoEstimateToWavBlob(left, right, audio.sampleRate, false);
+          const instrumentalBlob = stereoEstimateToWavBlob(left, right, audio.sampleRate, true);
+
+          if (splitVocalUrl) URL.revokeObjectURL(splitVocalUrl);
+          if (splitInstrumentalUrl) URL.revokeObjectURL(splitInstrumentalUrl);
+          splitVocalUrl = URL.createObjectURL(vocalBlob);
+          splitInstrumentalUrl = URL.createObjectURL(instrumentalBlob);
+          document.getElementById('splitVocalPreview').src = splitVocalUrl;
+          document.getElementById('splitInstrumentalPreview').src = splitInstrumentalUrl;
+          const baseName = file.name.replace(/\.[^.]+$/, '');
+          const vocalLink = document.getElementById('splitVocalDownload');
+          const instrumentalLink = document.getElementById('splitInstrumentalDownload');
+          vocalLink.href = splitVocalUrl;
+          vocalLink.download = `${baseName}-vocal-estimate.wav`;
+          instrumentalLink.href = splitInstrumentalUrl;
+          instrumentalLink.download = `${baseName}-instrumental-estimate.wav`;
+          document.getElementById('splitSongResults').hidden = false;
+          status.textContent = `Finished ${audio.duration.toFixed(1)}s split. These are center/side estimates, not clean AI stems.`;
+          toast('Approximate stem files are ready');
+        } catch (err) {
+          status.textContent = `Split failed: ${err.message}`;
+          toast(`Split failed: ${err.message}`);
+        } finally {
+          if (ownsContext && decodeContext && decodeContext.state !== 'closed') {
+            await decodeContext.close();
+          }
+          btn.disabled = false;
+          btn.textContent = 'Separate Approximate Stems';
+        }
+      };
       document.getElementById('instFileInput').onchange = (e) => loadDeckFile('inst', e.target.files[0]);
       document.getElementById('vocFileInput').onchange = (e) => loadDeckFile('voc', e.target.files[0]);
       document.getElementById('instPlayBtn').onclick = () => playDeck('inst');
