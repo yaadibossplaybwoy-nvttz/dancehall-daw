@@ -1868,18 +1868,32 @@
         return anySolo ? state.laneSolo[id] : !state.laneMute[id];
       }
 
+      function disconnectAfter(nodes, delayMs) {
+        window.setTimeout(() => {
+          nodes.forEach((node) => node.disconnect());
+        }, delayMs);
+      }
+
       function triggerDrum(id, vel = 0.85, acc = false, time = null) {
         if (!ctx) { initAudio(); return; }
         if (!drumAudible(id)) return;
         const t = time || ctx.currentTime;
         const out = ctx.createGain();
+        const transientNodes = [out];
         out.gain.value = Math.min(1, state.laneVol[id] * vel * (acc ? 1.25 : 0.92));
         out.connect(driveNode);
-        if (state.laneDelay[id] > 0.05) { const ds = ctx.createGain(); ds.gain.value = state.laneDelay[id] * 0.45; out.connect(ds); ds.connect(delayNode); }
-        if (state.laneVerb[id] > 0.05) { const vs = ctx.createGain(); vs.gain.value = state.laneVerb[id] * 0.4; out.connect(vs); vs.connect(verbSend); }
+        if (state.laneDelay[id] > 0.05) {
+          const ds = ctx.createGain(); ds.gain.value = state.laneDelay[id] * 0.45;
+          out.connect(ds); ds.connect(delayNode); transientNodes.push(ds);
+        }
+        if (state.laneVerb[id] > 0.05) {
+          const vs = ctx.createGain(); vs.gain.value = state.laneVerb[id] * 0.4;
+          out.connect(vs); vs.connect(verbSend); transientNodes.push(vs);
+        }
 
         if (id === 'kick' || id === 'sub808') {
           const osc = ctx.createOscillator(), g = ctx.createGain();
+          transientNodes.push(osc, g);
           osc.type = id === 'sub808' ? 'triangle' : 'sine';
           osc.frequency.setValueAtTime(id === 'sub808' ? 78 : 148, t);
           osc.frequency.exponentialRampToValueAtTime(id === 'sub808' ? 45 : 44, t + (id === 'sub808' ? 0.36 : 0.16));
@@ -1887,6 +1901,7 @@
           osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + 0.42);
         } else if (id === 'rim' || id === 'raggarim' || id === 'cowbell') {
           const osc = ctx.createOscillator(), g = ctx.createGain();
+          transientNodes.push(osc, g);
           osc.type = id === 'cowbell' ? 'square' : 'triangle';
           osc.frequency.setValueAtTime(id === 'cowbell' ? 560 : id === 'raggarim' ? 980 : 820, t);
           g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
@@ -1895,6 +1910,7 @@
           const notes = id === 'brassstab' ? [220, 277, 330] : [330, 392, 494];
           notes.forEach((f) => {
             const osc = ctx.createOscillator(), g = ctx.createGain();
+            transientNodes.push(osc, g);
             osc.type = id === 'brassstab' ? 'sawtooth' : 'triangle';
             osc.frequency.setValueAtTime(f, t);
             g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
@@ -1903,12 +1919,15 @@
         } else {
           const src = ctx.createBufferSource(); src.buffer = noiseBuf;
           const flt = ctx.createBiquadFilter();
+          transientNodes.push(src, flt);
           flt.type = id === 'conga' || id === 'dubperc' ? 'bandpass' : 'highpass';
           flt.frequency.value = id === 'conga' ? 420 : id === 'dubperc' ? 1100 : id === 'ohat' ? 5200 : 7500;
           const g = ctx.createGain();
+          transientNodes.push(g);
           g.gain.setValueAtTime(id === 'clap' ? 0.42 : 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + (id === 'ohat' ? 0.2 : 0.08));
           src.connect(flt); flt.connect(g); g.connect(out); src.start(t); src.stop(t + 0.22);
         }
+        disconnectAfter(transientNodes, 650);
       }
 
       function chordIntervals() {
@@ -1939,6 +1958,11 @@
           g.gain.exponentialRampToValueAtTime(0.001, t + (eng === 'steelpan' ? 0.18 : 0.32));
           osc.connect(lp); lp.connect(g); g.connect(driveNode);
           if (voice === 'lead') g.connect(delayNode);
+          osc.onended = () => {
+            osc.disconnect();
+            lp.disconnect();
+            g.disconnect();
+          };
           osc.start(t); osc.stop(t + 0.35);
         });
       }
@@ -2150,23 +2174,35 @@
         const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
         if (panner) panner.pan.value = fx.pan;
 
+        const transientNodes = [];
+        let cleanupScheduled = false;
+        const scheduleCleanup = () => {
+          if (cleanupScheduled) return;
+          cleanupScheduled = true;
+          disconnectAfter(transientNodes, Math.ceil(Math.max(1.2, dec * 1.1) * 1000));
+        };
         const routeOut = (node) => {
+          transientNodes.push(node);
           if (panner) {
             node.connect(panner);
             panner.connect(driveNode);
+            if (!transientNodes.includes(panner)) transientNodes.push(panner);
             if (send > 0.04) {
               const ds = ctx.createGain(); ds.gain.value = send * 0.55;
               const vs = ctx.createGain(); vs.gain.value = send * 0.45;
               panner.connect(ds); ds.connect(delayNode);
               panner.connect(vs); vs.connect(verbSend);
+              transientNodes.push(ds, vs);
             }
           } else {
             node.connect(driveNode);
             if (send > 0.04) {
               const ds = ctx.createGain(); ds.gain.value = send * 0.55;
               node.connect(ds); ds.connect(delayNode);
+              transientNodes.push(ds);
             }
           }
+          scheduleCleanup();
         };
 
         if (fx.id === 'fx_177' || fx.synth === 'dub' && fx.variant === 'Clip') {
@@ -3047,6 +3083,7 @@
         await initAudio();
         const src = ctx.createBufferSource(); src.buffer = state.sample.buffer; src.playbackRate.value = state.sample.rate;
         src.connect(delayNode); src.connect(driveNode); src.start();
+        src.onended = () => src.disconnect();
       };
       document.getElementById('sampleRateSlider').oninput = (e) => { state.sample.rate = e.target.value / 100; document.getElementById('sampleRateLbl').textContent = `${state.sample.rate.toFixed(2)}x`; };
 
