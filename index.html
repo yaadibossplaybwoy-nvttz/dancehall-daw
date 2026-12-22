@@ -1719,6 +1719,9 @@
         try {
           if (!ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) {
+              throw new Error('Web Audio is not supported by this browser');
+            }
             ctx = new AC();
             noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
             const nd = noiseBuf.getChannelData(0);
@@ -1791,7 +1794,12 @@
             }
             startMeterLoop();
           }
-          if (ctx.state === 'suspended') await ctx.resume();
+          if (ctx.state !== 'running') await ctx.resume();
+          if (masterGain) masterGain.gain.setTargetAtTime(Math.max(0.05, state.master), ctx.currentTime, 0.01);
+          if (limiter) {
+            limiter.threshold.value = state.fx.compThresh;
+            limiter.ratio.value = state.fx.compRatio;
+          }
           setAudioBadge(state.playing ? 'PLAYING' : 'READY', true);
         } catch (err) {
           setAudioBadge('LOCKED', false);
@@ -3117,6 +3125,12 @@
         const idx = kMap.indexOf(e.key.toLowerCase());
         if (idx !== -1) triggerDrum(DRUM_LANES[idx % DRUM_LANES.length].id, 0.9, true);
       });
+
+      const resumeAudioOnGesture = () => {
+        if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+      };
+      document.addEventListener('pointerdown', resumeAudioOnGesture, { passive: true });
+      document.addEventListener('keydown', resumeAudioOnGesture);
 
       renderAll();
     })();
