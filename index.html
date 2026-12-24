@@ -2465,6 +2465,8 @@
         if (state.playing) return;
 
         state.playing = true;
+        state.step = 0;
+        state.bar = 1;
         state.countInLeft = state.countIn ? 4 : 0;
         setAudioBadge('PLAYING', true);
         document.getElementById('playBtn').textContent = '❚❚ Pause';
