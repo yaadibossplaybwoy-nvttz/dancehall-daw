@@ -3355,7 +3355,7 @@
       document.addEventListener('pointerdown', resumeAudioOnGesture, { passive: true });
       document.addEventListener('keydown', resumeAudioOnGesture);
 
-      renderAll();
+      loadPreset(0);
     })();
 
     if ('serviceWorker' in navigator) {
