@@ -813,6 +813,11 @@
           <input id="masterSlider" type="range" min="0" max="100" value="84" />
         </div>
 
+        <div class="control-box">
+          <div class="control-top"><span>MAX VOL</span><strong id="maxVolumeReadout">100%</strong></div>
+          <input id="maxVolumeSlider" type="range" min="0" max="100" value="100" />
+        </div>
+
         <div class="vu-meter">
           <span class="led-dot" id="audioLedMeter"></span>
           <div style="flex:1;">
@@ -1564,6 +1569,7 @@
         countIn: false,
         countInLeft: 0,
         master: 0.84,
+        maxVolume: 1,
         activeTab: 'sequencer',
         activePat: 0,
         activeSection: 0,
@@ -1687,7 +1693,7 @@
       // =====================================================================
       // WEB AUDIO ENGINE + WAV ENCODER
       // =====================================================================
-      let ctx = null, masterGain = null, limiter = null, analyser = null;
+      let ctx = null, masterGain = null, maxVolumeGain = null, limiter = null, analyser = null;
       let eqLow = null, eqMid = null, eqHigh = null;
       let delayNode = null, delayFb = null, delayWet = null, verbSend = null, springToneNode = null;
       let phaserFilter = null, wahFilter = null, subMonoFilter = null, dubMuteGain = null;
@@ -1807,7 +1813,10 @@
             limiter.release.value = 0.12;
 
             masterGain = ctx.createGain();
-            masterGain.gain.value = Math.max(0.05, state.master);
+            masterGain.gain.value = state.master;
+
+            maxVolumeGain = ctx.createGain();
+            maxVolumeGain.gain.value = state.maxVolume;
 
             analyser = ctx.createAnalyser();
             analyser.fftSize = 256;
@@ -1849,9 +1858,10 @@
             eqLow.connect(eqMid);
             eqMid.connect(eqHigh);
             eqHigh.connect(masterGain);
-            masterGain.connect(limiter);
-            masterGain.connect(analyser);
-            masterGain.connect(ctx.destination);
+            masterGain.connect(maxVolumeGain);
+            maxVolumeGain.connect(limiter);
+            limiter.connect(analyser);
+            limiter.connect(ctx.destination);
 
             if (ctx.createMediaStreamDestination) {
               recDest = ctx.createMediaStreamDestination();
@@ -1860,7 +1870,8 @@
             startMeterLoop();
           }
           if (ctx.state !== 'running') await ctx.resume();
-          if (masterGain) masterGain.gain.setTargetAtTime(Math.max(0.05, state.master), ctx.currentTime, 0.01);
+          if (masterGain) masterGain.gain.setTargetAtTime(state.master, ctx.currentTime, 0.01);
+          if (maxVolumeGain) maxVolumeGain.gain.setTargetAtTime(state.maxVolume, ctx.currentTime, 0.01);
           if (limiter) {
             limiter.threshold.value = state.fx.compThresh;
             limiter.ratio.value = state.fx.compRatio;
@@ -1881,7 +1892,7 @@
         const outputGain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.value = 440;
-        outputGain.gain.value = state.master * 0.22;
+        outputGain.gain.value = 0.22;
         toneGain.gain.setValueAtTime(0.001, t);
         for (let pulse = 0; pulse < 4; pulse++) {
           const pulseStart = t + pulse * 0.7;
@@ -1892,7 +1903,7 @@
         }
         osc.connect(toneGain);
         toneGain.connect(outputGain);
-        outputGain.connect(ctx.destination);
+        outputGain.connect(masterGain || ctx.destination);
         osc.start(t);
         osc.stop(t + 3.2);
         toast('Direct speaker test: four beeps');
@@ -2625,7 +2636,7 @@
               wetSend.connect(delayNode);
             }
             micGainNode.connect(micMonGain);
-            micMonGain.connect(ctx.destination);
+            micMonGain.connect(masterGain || ctx.destination);
 
             micChunks = [];
             micRec = new MediaRecorder(micDest.stream);
@@ -3046,7 +3057,8 @@
       };
 
       document.getElementById('swingSlider').oninput = (e) => { state.swing = Number(e.target.value); document.getElementById('swingReadout').textContent = `${state.swing}%`; };
-      document.getElementById('masterSlider').oninput = (e) => { state.master = e.target.value / 100; document.getElementById('masterReadout').textContent = `${e.target.value}%`; if (masterGain) masterGain.gain.value = state.master; };
+      document.getElementById('masterSlider').oninput = (e) => { state.master = e.target.value / 100; document.getElementById('masterReadout').textContent = `${e.target.value}%`; if (masterGain) masterGain.gain.setTargetAtTime(state.master, ctx?.currentTime || 0, 0.01); };
+      document.getElementById('maxVolumeSlider').oninput = (e) => { state.maxVolume = e.target.value / 100; document.getElementById('maxVolumeReadout').textContent = `${e.target.value}%`; if (maxVolumeGain) maxVolumeGain.gain.setTargetAtTime(state.maxVolume, ctx?.currentTime || 0, 0.01); };
       document.getElementById('scaleSelect').onchange = (e) => { document.getElementById('keyReadout').textContent = e.target.value.replace('|', ' ').replace('minor', 'Min'); };
       document.getElementById('metroBtn').onclick = (e) => { state.metronome = !state.metronome; e.target.textContent = `Click: ${state.metronome ? 'ON' : 'OFF'}`; };
       document.getElementById('loopBtn').onclick = (e) => { state.loop = !state.loop; e.target.textContent = `Loop: ${state.loop ? 'ON' : 'OFF'}`; };

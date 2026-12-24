@@ -1,4 +1,4 @@
-const CACHE_NAME = 'riddim-lab-v3';
+const CACHE_NAME = 'riddim-lab-v4';
 const APP_SHELL = [
   './',
   './index.html',
